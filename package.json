@@ -1,13 +1,13 @@
 {
-  "name": "documind",
+  "name": "skjalvis",
   "version": "1.0.0",
-  "description": "AI skjalalesari",
+  "description": "Skjalvís — AI skjalalesari á íslensku",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
     "express": "^4.18.2",
-    "cors": "^2.8.5"
+    "@anthropic-ai/sdk": "^0.32.0"
   }
 }
