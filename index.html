@@ -3,70 +3,149 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DocuMind</title>
+  <title>Skjalvís — AI skjalalesari</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f4f8; min-height: 100vh; display: flex; justify-content: center; padding: 40px 20px; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; min-height: 100vh; display: flex; justify-content: center; padding: 40px 20px; }
     .container { max-width: 800px; width: 100%; }
-    h1 { font-size: 32px; color: #1a365d; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
-    h1 span { background: #2563eb; color: white; font-size: 14px; padding: 4px 10px; border-radius: 6px; }
-    p.sub { color: #64748b; margin-bottom: 24px; }
-    .api-row { display: flex; gap: 8px; margin-bottom: 20px; }
-    .api-row input { flex: 1; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
-    .api-row input:focus { outline: none; border-color: #2563eb; }
-    textarea { width: 100%; min-height: 160px; padding: 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; resize: vertical; margin-bottom: 16px; }
-    textarea:focus { outline: none; border-color: #2563eb; }
-    .question-row { display: flex; gap: 8px; margin-bottom: 20px; }
-    .question-row input { flex: 1; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
-    .question-row input:focus { outline: none; border-color: #2563eb; }
-    button { background: #2563eb; color: white; border: none; padding: 10px 24px; border-radius: 8px; font-size: 14px; cursor: pointer; font-weight: 600; white-space: nowrap; }
-    button:hover { background: #1d4ed8; }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    .answer { background: white; border-radius: 12px; padding: 20px; min-height: 60px; border: 1px solid #e2e8f0; line-height: 1.6; }
-    .answer.loading { color: #94a3b8; font-style: italic; }
+    .header { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+    .logo { width: 40px; height: 40px; background: linear-gradient(135deg, #06b6d4, #3b82f6); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; color: white; }
+    h1 { font-size: 28px; color: #f1f5f9; font-weight: 700; }
+    h1 span { color: #06b6d4; }
+    p.sub { color: #64748b; margin-bottom: 24px; font-size: 14px; margin-left: 50px; }
+    .tabs { display: flex; gap: 4px; margin-bottom: 16px; background: #1e293b; padding: 4px; border-radius: 10px; }
+    .tab { flex: 1; padding: 10px; text-align: center; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: #94a3b8; border: none; background: none; }
+    .tab.active { background: #334155; color: #f1f5f9; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    textarea { width: 100%; min-height: 160px; padding: 14px; border: 1px solid #334155; border-radius: 8px; font-size: 14px; resize: vertical; margin-bottom: 16px; background: #1e293b; color: #f1f5f9; }
+    textarea:focus { outline: none; border-color: #06b6d4; }
+    textarea::placeholder { color: #475569; }
+    .camera-area { border: 2px dashed #334155; border-radius: 12px; padding: 30px; text-align: center; margin-bottom: 16px; cursor: pointer; background: #1e293b; }
+    .camera-area:hover { border-color: #06b6d4; }
+    .camera-area.has-image { border-color: #06b6d4; border-style: solid; padding: 10px; }
+    .camera-area img { max-width: 100%; max-height: 300px; border-radius: 8px; }
+    .camera-area .icon { font-size: 48px; color: #475569; margin-bottom: 8px; }
+    .camera-area p { color: #64748b; font-size: 14px; }
+    .camera-area input { display: none; }
+    .question-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .question-row input { flex: 1; padding: 10px 14px; border: 1px solid #334155; border-radius: 8px; font-size: 14px; background: #1e293b; color: #f1f5f9; }
+    .question-row input:focus { outline: none; border-color: #06b6d4; }
+    .question-row input::placeholder { color: #475569; }
+    .btn-row { display: flex; gap: 8px; }
+    button { border: none; padding: 10px 24px; border-radius: 8px; font-size: 14px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+    button.primary { background: linear-gradient(135deg, #06b6d4, #3b82f6); color: white; }
+    button.primary:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.secondary { background: #334155; color: #94a3b8; }
+    button.secondary:hover { background: #475569; }
+    .answer { background: #1e293b; border-radius: 12px; padding: 20px; min-height: 60px; border: 1px solid #334155; color: #e2e8f0; }
+    .answer.loading { color: #64748b; font-style: italic; }
     .label { font-size: 13px; color: #64748b; margin-bottom: 6px; font-weight: 500; }
+    .daemi-row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .daemi-btn { background: #1e293b; border: 1px solid #334155; color: #94a3b8; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+    .daemi-btn:hover { border-color: #06b6d4; color: #f1f5f9; }
+    .footer { text-align: center; color: #334155; font-size: 12px; margin-top: 32px; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>DocuMind <span>AI</span></h1>
-    <p class="sub">Lestu skjöl og svaraðu spurningum</p>
+    <div class="header">
+      <div class="logo">Sk</div>
+      <h1>Skjal<span>vís</span></h1>
+    </div>
+    <p class="sub">AI skjalalesari — lestu og spurðu spurninga úr skjölum</p>
 
-    <div class="api-row">
-      <input type="password" id="apiKey" placeholder="Claude API lykill (sk-ant-...)">
+    <div class="daemi-row">
+      <button class="daemi-btn" id="daemiLeiga">📄 Leigusamningur</button>
+      <button class="daemi-btn" id="daemiRask">📄 Ráðningarsamningur</button>
+      <button class="daemi-btn" id="daemiLausn">💡 Hvað get ég spurt?</button>
     </div>
 
-    <div class="label">Límdu texta hér:</div>
-    <textarea id="textInput" placeholder="Límdu skjalatexta hér..."></textarea>
+    <div class="tabs">
+      <button class="tab active" data-tab="text">📝 Texti</button>
+      <button class="tab" data-tab="camera">📷 Myndavél</button>
+    </div>
 
-    <div class="question-row">
-      <input type="text" id="questionInput" placeholder="Spyrðu spurningar um textann...">
-      <button id="askBtn">Spyrja</button>
+    <div class="tab-content active" id="tab-text">
+      <div class="label">Límdu skjalatexta hér:</div>
+      <textarea id="textInput" placeholder="Límdu texta úr leigusamningi, ráðningarsamningi, bankaskjali..."></textarea>
+      <div class="question-row">
+        <input type="text" id="questionInput" placeholder="Spyrðu spurningar... t.d. Hvenær þarf ég að segja upp?">
+        <button class="primary" id="askBtn">Spyrja Skjalvís</button>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-camera">
+      <div class="label">Taktu mynd af skjali:</div>
+      <div class="camera-area" id="cameraArea">
+        <div class="icon">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+        </div>
+        <p>Smelltu til að taka mynd eða velja skjal</p>
+        <input type="file" accept="image/*" capture="environment" id="cameraInput">
+      </div>
+      <div class="question-row">
+        <input type="text" id="imageQuestionInput" placeholder="Spyrðu spurningar um myndina...">
+        <button class="primary" id="askImageBtn" disabled>Spyrja Skjalvís</button>
+      </div>
+      <div class="btn-row">
+        <button class="secondary" id="clearImageBtn" style="display:none">Hreinsa mynd</button>
+      </div>
     </div>
 
     <div class="label">Svar:</div>
-    <div class="answer" id="answerDisplay">Svar birtist hér</div>
+    <div class="answer" id="answerDisplay">Svar frá Skjalvís birtist hér</div>
+    <div class="footer">Skjalvís — AI skjalalesari • keyrir á Claude API</div>
   </div>
 
   <script>
+    const leiguDæmi = "LEIGUSAMNINGUR\n\nLeigusali: Bjarni Jónsson, kt. 123456-7890\nLeigutaki: María Sigurðardóttir, kt. 987654-3210\n\n1. Leigutími: Samningurinn er til 12 mánaða, frá 1. janúar 2025 til 31. desember 2025.\n2. Leiga: Mánaðarleg leiga er 180.000 kr. og ber að greiða fyrir 1. hvers mánaðar.\n3. Uppsagnarfrestur: 3 mánuðir. Uppsögn skal vera skrifleg.\n4. Tryggingarfé: 360.000 kr. sem skilar sér að viðbættum vöxtum við lok leigutíma.\n5. Ábyrgð: Leigutaki ber ábyrgð á viðgerðum undir 50.000 kr.\n6. Óleyfilegt er að leyfa gæludýrum að dvelja í eigninni.";
+
+    document.getElementById('daemiLeiga').addEventListener('click', () => {
+      document.querySelector('.tab[data-tab="text"]').click();
+      document.getElementById('textInput').value = leiguDæmi;
+      document.getElementById('questionInput').value = 'Hvenær þarf ég að segja upp?';
+    });
+
+    document.getElementById('daemiRask').addEventListener('click', () => {
+      document.querySelector('.tab[data-tab="text"]').click();
+      document.getElementById('textInput').value = 'RÁÐNINGARSAMNINGUR\n\nStarfsmaður: Anna Jónsdóttir\nVinnuveitandi: Hf. Eitthvað\n\n1. Starf: Sölufulltrúi\n2. Ráðningartími: Fastráðning frá 1. mars 2025\n3. Mánaðarlaun: 650.000 kr.\n4. Uppsagnarfrestur: 3 mánuðir af báðum hliðum\n5. Reynslutími: 3 mánuðir\n6. Orlof: 24 dagar á ári';
+      document.getElementById('questionInput').value = 'Hver er uppsagnarfrestur?';
+    });
+
+    document.getElementById('daemiLausn').addEventListener('click', () => {
+      document.querySelector('.tab[data-tab="text"]').click();
+      document.getElementById('textInput').value = leiguDæmi;
+      document.getElementById('questionInput').value = '';
+      document.getElementById('questionInput').placeholder = 'Prófaðu: Hvað er tryggingarfé? Hvað kostar að brjóta samning?';
+    });
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+      });
+    });
+
     document.getElementById('askBtn').addEventListener('click', async () => {
-      const apiKey = document.getElementById('apiKey').value.trim();
       const text = document.getElementById('textInput').value.trim();
       const question = document.getElementById('questionInput').value.trim();
       const answerEl = document.getElementById('answerDisplay');
-
       if (!text) { answerEl.textContent = 'Límdu texta fyrst.'; return; }
       if (!question) { answerEl.textContent = 'Skrifaðu spurningu.'; return; }
-
-      answerEl.textContent = 'Hugsa...';
+      answerEl.textContent = 'Skjalvís hugsar...';
       answerEl.classList.add('loading');
       document.getElementById('askBtn').disabled = true;
-
       try {
         const res = await fetch('/ask', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, question, apiKey })
+          body: JSON.stringify({ text, question })
         });
         const data = await res.json();
         answerEl.textContent = data.answer;
@@ -75,6 +154,68 @@
       } finally {
         answerEl.classList.remove('loading');
         document.getElementById('askBtn').disabled = false;
+      }
+    });
+
+    const cameraArea = document.getElementById('cameraArea');
+    const cameraInput = document.getElementById('cameraInput');
+    const askImageBtn = document.getElementById('askImageBtn');
+    const clearImageBtn = document.getElementById('clearImageBtn');
+    const imageQuestionInput = document.getElementById('imageQuestionInput');
+    let currentImageData = null;
+    let currentMediaType = null;
+
+    cameraArea.addEventListener('click', () => cameraInput.click());
+
+    cameraInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        currentImageData = ev.target.result.split(',')[1];
+        currentMediaType = file.type;
+        cameraArea.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = ev.target.result;
+        cameraArea.appendChild(img);
+        cameraArea.classList.add('has-image');
+        askImageBtn.disabled = false;
+        clearImageBtn.style.display = 'inline-block';
+      };
+      reader.readAsDataURL(file);
+    });
+
+    clearImageBtn.addEventListener('click', () => {
+      currentImageData = null;
+      currentMediaType = null;
+      cameraInput.value = '';
+      cameraArea.innerHTML = `<div class="icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div><p>Smelltu til að taka mynd eða velja skjal</p>`;
+      cameraArea.classList.remove('has-image');
+      askImageBtn.disabled = true;
+      clearImageBtn.style.display = 'none';
+    });
+
+    askImageBtn.addEventListener('click', async () => {
+      const question = imageQuestionInput.value.trim();
+      const answerEl = document.getElementById('answerDisplay');
+      if (!currentImageData) { answerEl.textContent = 'Veldu mynd fyrst.'; return; }
+      if (!question) { answerEl.textContent = 'Skrifaðu spurningu.'; return; }
+      answerEl.textContent = 'Skjalvís hugsar...';
+      answerEl.classList.add('loading');
+      askImageBtn.disabled = true;
+      try {
+        const res = await fetch('/ask-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: currentImageData, mediaType: currentMediaType, question })
+        });
+        const data = await res.json();
+        answerEl.textContent = data.answer;
+      } catch (err) {
+        answerEl.textContent = 'Villa: ' + err.message;
+      } finally {
+        answerEl.classList.remove('loading');
+        askImageBtn.disabled = false;
       }
     });
   </script>
