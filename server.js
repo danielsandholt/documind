@@ -1,65 +1,47 @@
 const express = require('express');
 const path = require('path');
-const Anthropic = require('@anthropic-ai/sdk');
-
+const fs = require('fs');
 const app = express();
-const PORT = process.env.PORT || 3001;
 
-app.use(express.json({ limit: '50mb' }));
+// Serve static files from public/
 app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.json({ limit: '50mb' }));
 
-// Health check
-app.get('/health', (req, res) => res.json({ status: 'Skjalvís er lifandi ✅' }));
+const CLAUDE_KEY = process.env.CLAUDE_KEY;
+if (!CLAUDE_KEY) console.log('⚠️ CLAUDE_KEY vantar');
 
-// Root — serve index.html
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+async function askClaude(text) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': CLAUDE_KEY, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 2000, system: 'Þú ert Skjalvís, AI aðstoðarmaður sem les íslensk skjöl. Svaraðu á íslensku.', messages: [{ role: 'user', content: text }] })
+  });
+  return (await res.json()).content?.[0]?.text || 'Villa';
+}
 
-// Catch-all fyrir SPA routing
-app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+async function askClaudeWithImage(base64, mime, text) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': CLAUDE_KEY, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 2000, system: 'Þú ert Skjalvís, AI aðstoðarmaður sem les íslensk skjöl. Svaraðu á íslensku.', messages: [{ role: 'user', content: [{ type: 'text', text }, { type: 'image', source: { type: 'base64', media_type: mime, data: base64 } }] }] })
+  });
+  return (await res.json()).content?.[0]?.text || 'Villa';
+}
 
-// --- Textaspurning ---
 app.post('/ask', async (req, res) => {
-  const { text, question } = req.body;
-  if (!text || !question) return res.json({ answer: 'Vantar texta eða spurningu.' });
-
-  try {
-    const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-    const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-20250514',
-      max_tokens: 1000,
-      messages: [{
-        role: 'user',
-        content: `Skjal:\n\n${text}\n\nSpurning: ${question}\n\nSvarðu á íslensku.`
-      }]
-    });
-    res.json({ answer: response.content[0].text });
-  } catch (err) {
-    res.json({ answer: 'Villa: ' + err.message });
-  }
+  try { res.json({ answer: await askClaude(req.body.text) }); }
+  catch (e) { res.json({ answer: 'Villa: ' + e.message }); }
 });
 
-// --- Myndaspurning ---
 app.post('/ask-image', async (req, res) => {
-  const { image, mediaType, question } = req.body;
-  if (!image || !question) return res.json({ answer: 'Vantar mynd eða spurningu.' });
-
-  try {
-    const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-    const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-20250514',
-      max_tokens: 1000,
-      messages: [{
-        role: 'user',
-        content: [
-          { type: 'image', source: { type: 'base64', media_type: mediaType || 'image/jpeg', data: image } },
-          { type: 'text', text: `Spurning: ${question}\n\nSvarðu á íslensku.` }
-        ]
-      }]
-    });
-    res.json({ answer: response.content[0].text });
-  } catch (err) {
-    res.json({ answer: 'Villa: ' + err.message });
-  }
+  try { res.json({ answer: await askClaudeWithImage(req.body.image, req.body.mime, req.body.text || 'Hvað stendur í þessu skjali?') }); }
+  catch (e) { res.json({ answer: 'Villa: ' + e.message }); }
 });
 
+// All routes send index.html
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Skjalvís keyrir á port ${PORT}`));
