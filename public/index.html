@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="is">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Skjalvís</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 text-gray-800 font-sans">
+
+<div class="max-w-3xl mx-auto px-4 py-8">
+  <!-- Header -->
+  <div class="flex items-center gap-3 mb-8">
+    <div class="w-12 h-12 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg">
+      <span class="text-white font-bold text-lg">Sk</span>
+    </div>
+    <div>
+      <h1 class="text-2xl font-bold bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent">Skjalvís</h1>
+      <p class="text-sm text-gray-500">AI skjalalesari</p>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="flex gap-2 mb-4">
+    <button id="tabCamera" class="tab-btn flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm bg-cyan-500 text-white shadow-md">📷 Myndavél</button>
+    <button id="tabFile" class="tab-btn flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 shadow-sm">📁 Leita í síma/tölvu</button>
+  </div>
+
+  <!-- Camera Panel -->
+  <div id="panelCamera" class="panel bg-white rounded-2xl shadow-lg border border-gray-100 p-6 mb-4">
+    <video id="video" autoplay class="w-full rounded-xl bg-gray-900 mb-3" style="display:none;"></video>
+    <canvas id="canvas" class="w-full rounded-xl mb-3" style="display:none;"></canvas>
+    <div class="flex gap-2">
+      <button id="btnCamera" class="flex-1 bg-cyan-500 hover:bg-cyan-600 text-white font-medium py-2.5 rounded-xl shadow-sm transition">📸 Taka mynd</button>
+      <button id="btnSendCamera" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-xl shadow-sm transition">➡️ Senda</button>
+    </div>
+    <p id="cameraStatus" class="text-xs text-gray-400 mt-2 text-center">Smelltu á "Taka mynd" til að mynda skjal</p>
+  </div>
+
+  <!-- File Panel -->
+  <div id="panelFile" class="panel bg-white rounded-2xl shadow-lg border border-gray-100 p-6 mb-4" style="display:none;">
+    <div class="border-2 border-dashed border-gray-200 rounded-xl p-8 text-center hover:border-cyan-400 transition cursor-pointer" id="dropZone">
+      <p class="text-gray-400 text-sm mb-2">📂 Veldu skrá eða dragðu hana hingað</p>
+      <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg" class="hidden" />
+      <button id="btnBrowse" class="bg-cyan-500 hover:bg-cyan-600 text-white px-6 py-2 rounded-xl text-sm font-medium shadow-sm transition">Velja skrá</button>
+    </div>
+    <div id="fileInfo" class="hidden mt-3 p-3 bg-gray-50 rounded-xl">
+      <p class="text-sm font-medium" id="fileName"></p>
+      <p class="text-xs text-gray-400" id="fileSize"></p>
+    </div>
+    <button id="btnSendFile" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-xl shadow-sm transition mt-3">➡️ Senda skrá</button>
+  </div>
+
+  <!-- Question -->
+  <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-4 mb-4">
+    <textarea id="question" rows="1" placeholder="Spyrðu um skjalið..." class="w-full resize-none outline-none text-sm text-gray-700 placeholder-gray-400"></textarea>
+  </div>
+
+  <!-- Answer -->
+  <div id="answerBox" class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 mb-4 hidden">
+    <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Svar</h3>
+    <div id="answerText" class="text-sm text-gray-700 leading-relaxed"></div>
+  </div>
+
+  <!-- Examples -->
+  <div class="flex flex-wrap gap-2 mb-8">
+    <button class="example-btn px-4 py-2 bg-white border border-gray-200 hover:border-cyan-300 text-sm text-gray-600 rounded-xl shadow-sm transition">Hvað stendur í þessu skjali?</button>
+    <button class="example-btn px-4 py-2 bg-white border border-gray-200 hover:border-cyan-300 text-sm text-gray-600 rounded-xl shadow-sm transition">Draga saman aðalatriðin</button>
+    <button class="example-btn px-4 py-2 bg-white border border-gray-200 hover:border-cyan-300 text-sm text-gray-600 rounded-xl shadow-sm transition">Finna dagsetningar</button>
+  </div>
+
+  <!-- Footer -->
+  <p class="text-center text-xs text-gray-400">Skjalvís 🤖 gervigreind fyrir íslensk skjöl</p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const video = $('video'), canvas = $('canvas'), ctx = canvas.getContext('2d');
+let stream = null, capturedImage = null, capturedMime = 'image/png', selectedFile = null;
+let cameraActive = false;
+
+// Tabs
+$('tabCamera').onclick = () => { $('panelCamera').style.display = 'block'; $('panelFile').style.display = 'none'; $('tabCamera').className = 'tab-btn flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm bg-cyan-500 text-white shadow-md'; $('tabFile').className = 'tab-btn flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 shadow-sm'; startCamera(); };
+$('tabFile').onclick = () => { $('panelFile').style.display = 'block'; $('panelCamera').style.display = 'none'; $('tabFile').className = 'tab-btn flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm bg-cyan-500 text-white shadow-md'; $('tabCamera').className = 'tab-btn flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 shadow-sm'; stopCamera(); };
+
+async function startCamera() {
+  if(cameraActive) return;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    video.srcObject = stream; video.style.display = 'block'; canvas.style.display = 'none';
+    cameraActive = true;
+    $('cameraStatus').textContent = 'Myndavél virk ✅';
+  } catch(e) { $('cameraStatus').textContent = '❌ Ekki hægt að opna myndavél'; }
+}
+
+function stopCamera() {
+  if(stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  cameraActive = false; video.style.display = 'none';
+}
+
+$('btnCamera').onclick = () => {
+  if(!stream) return;
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  ctx.drawImage(video, 0, 0);
+  capturedImage = canvas.toDataURL('image/jpeg').split(',')[1];
+  capturedMime = 'image/jpeg';
+  video.style.display = 'none'; canvas.style.display = 'block';
+  $('cameraStatus').textContent = '✅ Mynd tekin! Sendu hana eða taktu aðra';
+};
+
+$('btnSendCamera').onclick = async () => {
+  if(!capturedImage) { $('cameraStatus').textContent = '⚠️ Taktu mynd fyrst'; return; }
+  sendToApi(capturedImage, capturedMime, $('question').value || 'Hvað stendur í þessu skjali?');
+};
+
+// File input
+$('btnBrowse').onclick = () => $('fileInput').click();
+$('fileInput').onchange = (e) => {
+  const file = e.target.files[0]; if(!file) return;
+  selectedFile = file;
+  $('fileName').textContent = file.name;
+  $('fileSize').textContent = (file.size / 1024).toFixed(1) + ' KB';
+  $('fileInfo').classList.remove('hidden');
+};
+$('dropZone').onclick = () => $('fileInput').click();
+$('dropZone').ondragover = (e) => e.preventDefault();
+$('dropZone').ondrop = (e) => {
+  e.preventDefault();
+  const file = e.dataTransfer.files[0]; if(!file) return;
+  selectedFile = file;
+  $('fileName').textContent = file.name;
+  $('fileSize').textContent = (file.size / 1024).toFixed(1) + ' KB';
+  $('fileInfo').classList.remove('hidden');
+};
+
+$('btnSendFile').onclick = async () => {
+  if(!selectedFile) { alert('Veldu skrá fyrst'); return; }
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    const base64 = e.target.result.split(',')[1];
+    sendToApi(base64, selectedFile.type || 'image/png', $('question').value || 'Hvað stendur í þessu skjali?');
+  };
+  reader.readAsDataURL(selectedFile);
+};
+
+async function sendToApi(base64, mime, text) {
+  $('answerText').innerHTML = '<span class="text-cyan-500">⏳ Hugsa...</span>';
+  $('answerBox').classList.remove('hidden');
+  const res = await fetch('/ask-image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ image: base64, mime, text })
+  });
+  const data = await res.json();
+  $('answerText').innerHTML = '<span class="text-gray-800">' + data.answer + '</span>';
+}
+
+// Example buttons
+document.querySelectorAll('.example-btn').forEach(btn => {
+  btn.onclick = () => { $('question').value = btn.textContent; };
+});
+
+// Autoresize textarea
+$('question').oninput = function() { this.style.height = 'auto'; this.style.height = this.scrollHeight + 'px'; };
+</script>
+</body>
+</html>
