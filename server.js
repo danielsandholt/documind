@@ -8,11 +8,20 @@ const PORT = process.env.PORT || 3001;
 app.use(express.json({ limit: '50mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Health check
 app.get('/health', (req, res) => res.json({ status: 'Skjalvís er lifandi ✅' }));
 
+// Root — serve index.html
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+
+// Catch-all fyrir SPA routing
+app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+
+// --- Textaspurning ---
 app.post('/ask', async (req, res) => {
   const { text, question } = req.body;
   if (!text || !question) return res.json({ answer: 'Vantar texta eða spurningu.' });
+
   try {
     const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
     const response = await anthropic.messages.create({
@@ -29,9 +38,11 @@ app.post('/ask', async (req, res) => {
   }
 });
 
+// --- Myndaspurning ---
 app.post('/ask-image', async (req, res) => {
   const { image, mediaType, question } = req.body;
   if (!image || !question) return res.json({ answer: 'Vantar mynd eða spurningu.' });
+
   try {
     const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
     const response = await anthropic.messages.create({
