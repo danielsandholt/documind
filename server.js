@@ -1,56 +1,54 @@
 const express = require('express');
-const cors = require('cors');
 const path = require('path');
+const Anthropic = require('@anthropic-ai/sdk');
 
 const app = express();
-app.use(cors());
-app.use(express.json());
-app.use(express.static(__dirname));
+const PORT = process.env.PORT || 3001;
+
+app.use(express.json({ limit: '50mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/health', (req, res) => res.json({ status: 'Skjalvís er lifandi ✅' }));
 
 app.post('/ask', async (req, res) => {
-  const apiKey = req.body.apiKey || process.env.ANTHROPIC_API_KEY;
   const { text, question } = req.body;
-
-  if (!apiKey) {
-    return res.json({ 
-      answer: 'ENGINN_API_LYKILL',
-      message: 'Vinsamlegast settu inn API lykil.' 
-    });
-  }
-
+  if (!text || !question) return res.json({ answer: 'Vantar texta eða spurningu.' });
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01'
-      },
-      body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
-        max_tokens: 1024,
-        system: 'Þú ert aðstoðarmaður sem svarar spurningum út frá texta. Svaraðu á íslensku.',
-        messages: [
-          { role: 'user', content: `Hér er textinn:\n\n${text}\n\nSpurning: ${question}` }
-        ]
-      })
+    const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+    const response = await anthropic.messages.create({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      messages: [{
+        role: 'user',
+        content: `Skjal:\n\n${text}\n\nSpurning: ${question}\n\nSvarðu á íslensku.`
+      }]
     });
-
-    const data = await response.json();
-    
-    if (!response.ok) {
-      return res.json({ answer: `Villa frá API: ${data.error?.message || response.status}` });
-    }
-
-    res.json({ answer: data.content[0].text });
+    res.json({ answer: response.content[0].text });
   } catch (err) {
-    res.json({ answer: `Villa: ${err.message}` });
+    res.json({ answer: 'Villa: ' + err.message });
   }
 });
 
-app.get('/health', (req, res) => res.send('OK'));
-
-const PORT = process.env.PORT || 3001;
-app.listen(PORT, () => {
-  console.log(`DocuMind server keyrir á port ${PORT}`);
+app.post('/ask-image', async (req, res) => {
+  const { image, mediaType, question } = req.body;
+  if (!image || !question) return res.json({ answer: 'Vantar mynd eða spurningu.' });
+  try {
+    const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+    const response = await anthropic.messages.create({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: mediaType || 'image/jpeg', data: image } },
+          { type: 'text', text: `Spurning: ${question}\n\nSvarðu á íslensku.` }
+        ]
+      }]
+    });
+    res.json({ answer: response.content[0].text });
+  } catch (err) {
+    res.json({ answer: 'Villa: ' + err.message });
+  }
 });
+
+app.listen(PORT, () => console.log(`Skjalvís keyrir á port ${PORT}`));
